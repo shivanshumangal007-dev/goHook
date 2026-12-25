@@ -8,32 +8,32 @@ import (
 type StatusEnum string
 
 const (
-	statusPending   StatusEnum = "Pending"
-	statusDelivered StatusEnum = "Delivered"
-	statusCancelled StatusEnum = "Cancelled"
-	statusInFlight  StatusEnum = "InFlight"
-	statusDead      StatusEnum = "Dead"
-	StatusRetrying  StatusEnum = "Retrying"
+	StatusPending   StatusEnum = "PENDING"
+	StatusInFlight  StatusEnum = "IN_FLIGHT"
+	StatusDelivered StatusEnum = "DELIVERED"
+	StatusRetrying  StatusEnum = "RETRYING"
+	StatusDead      StatusEnum = "DEAD"
+	StatusCancelled StatusEnum = "CANCELLED"
 )
 
 type Delivery struct {
 	Id            string     `json:"id"`
 	EventId       string     `json:"event_id"`
 	EndpointId    string     `json:"endpoint_id"`
-	Status        StatusEnum `json:"status"`
+	Status        StatusEnum `json:"Status"`
 	Attempts      int        `json:"attempts"`
 	NextAttemptAt time.Time  `json:"next_attempt_at"`
-	LockedUntil   bool       `json:"locked_until"`
+	LockedUntil   time.Time  `json:"locked_until"`
 }
 
 func (d *Delivery) CanTransitionTo(next StatusEnum) bool {
 	switch d.Status {
-	case statusPending:
-		return next == statusInFlight || next == statusCancelled
-	case statusInFlight:
-		return next == statusDelivered || next == statusCancelled || next == StatusRetrying
+	case StatusPending:
+		return next == StatusInFlight || next == StatusCancelled
+	case StatusInFlight:
+		return next == StatusDelivered || next == StatusCancelled || next == StatusRetrying
 	case StatusRetrying:
-		return next == statusPending || next == statusCancelled || next == statusDead
+		return next == StatusPending || next == StatusCancelled || next == StatusDead
 	default:
 		return false
 	}
