@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestDeliveryTransitionTo(t *testing.T) {
 	tests := []struct {
@@ -79,5 +82,106 @@ func TestDeliveryTransitionTo(t *testing.T) {
 				)
 			}
 		})
+	}
+}
+
+func TestDeliveryValidate(t *testing.T) {
+	tests := []struct {
+		name     string
+		delivery Delivery
+		wantErr  bool
+	}{
+		{
+			name: "valid delivery",
+			delivery: Delivery{
+				Id:         "dlv-1",
+				EventId:    "evt-1",
+				EndpointId: "endpoint-1",
+				Status:     StatusPending,
+				Attempts:   0,
+			},
+			wantErr: false,
+		},
+		{
+			name: "empty delivery id",
+			delivery: Delivery{
+				EventId:    "evt-1",
+				EndpointId: "endpoint-1",
+				Status:     StatusPending,
+			},
+			wantErr: true,
+		},
+		{
+			name: "negative attempts",
+			delivery: Delivery{
+				Id:         "dlv-1",
+				EventId:    "evt-1",
+				EndpointId: "endpoint-1",
+				Status:     StatusPending,
+				Attempts:   -1,
+			},
+			wantErr: true,
+		},
+		{
+			name: "empty endpoint id",
+			delivery: Delivery{
+				Id:      "dlv-1",
+				EventId: "evt-1",
+				Status:  StatusPending,
+			},
+			wantErr: true,
+		},
+		{
+			name: "empty event id",
+			delivery: Delivery{
+				Id:         "dlv-1",
+				EndpointId: "endpoint-1",
+				Status:     StatusPending,
+			},
+			wantErr: true,
+		},
+		{
+			name: "empty status",
+			delivery: Delivery{
+				Id:         "dlv-1",
+				EventId:    "evt-1",
+				EndpointId: "endpoint-1",
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.delivery.Validate()
+
+			if (err != nil) != tt.wantErr {
+				t.Errorf("Validate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestNewDelivery(t *testing.T) {
+	d := NewDelivery("evt-1", "endpoint-1", StatusPending, 0)
+
+	if d.Id == "" {
+		t.Error("expected generated delivery id")
+	}
+
+	if d.EventId != "evt-1" || d.EndpointId != "endpoint-1" {
+		t.Error("event or endpoint ID was not assigned correctly")
+	}
+
+	if d.Status != StatusPending {
+		t.Errorf("expected pending status, got %s", d.Status)
+	}
+
+	if d.Attempts != 0 {
+		t.Errorf("expected 0 attempts, got %d", d.Attempts)
+	}
+
+	if d.NextAttemptAt.Before(time.Now()) {
+		t.Error("expected next attempt time to be in the future")
 	}
 }

@@ -26,6 +26,21 @@ type Delivery struct {
 	LockedUntil   time.Time  `json:"locked_until"`
 }
 
+func NewDelivery(eventId string, endpointId string, status StatusEnum, attempts int) *Delivery {
+	if attempts > 5 {
+		fmt.Println("attempts cannot be greater than 5")
+		attempts = 5
+	}
+	return &Delivery{
+		Id:            fmt.Sprintf("dlv-%d", time.Now().UnixNano()),
+		EventId:       eventId,
+		EndpointId:    endpointId,
+		Status:        status,
+		Attempts:      attempts,
+		NextAttemptAt: time.Now().Add(10 * time.Second),
+	}
+}
+
 func (d *Delivery) CanTransitionTo(next StatusEnum) bool {
 	switch d.Status {
 	case StatusPending:
@@ -46,4 +61,19 @@ func (d *Delivery) TransitionTo(next StatusEnum) (bool, error) {
 	}
 	d.Status = next
 	return true, nil
+}
+func (d *Delivery) Validate() error {
+	if d.Id == "" {
+		return fmt.Errorf("delivery id cant be empty")
+	} else if d.Attempts < 0 {
+		return fmt.Errorf("delivery attempts cannot be less than 0")
+	} else if d.EndpointId == "" {
+		return fmt.Errorf("delivery endpoint id cant be empty")
+	} else if d.EventId == "" {
+		return fmt.Errorf("delivery event id cant be empty")
+	} else if d.Status == "" {
+		return fmt.Errorf("delivery status cant be empty")
+	}
+
+	return nil
 }
