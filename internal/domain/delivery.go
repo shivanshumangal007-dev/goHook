@@ -31,7 +31,7 @@ func NewDelivery(eventId string, endpointId string, status StatusEnum, attempts 
 		fmt.Println("attempts cannot be greater than 5")
 		attempts = 5
 	}
-	return &Delivery{
+	del := &Delivery{
 		Id:            fmt.Sprintf("dlv-%d", time.Now().UnixNano()),
 		EventId:       eventId,
 		EndpointId:    endpointId,
@@ -39,6 +39,11 @@ func NewDelivery(eventId string, endpointId string, status StatusEnum, attempts 
 		Attempts:      attempts,
 		NextAttemptAt: time.Now().Add(10 * time.Second),
 	}
+	err := del.Validate()
+	if err != nil {
+		return nil
+	}
+	return del
 }
 
 func (d *Delivery) CanTransitionTo(next StatusEnum) bool {
