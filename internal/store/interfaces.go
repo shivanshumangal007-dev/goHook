@@ -18,3 +18,7 @@ type DeliveryStore interface {
 	GetDeliveryByID(ctx context.Context, id string) (*domain.Delivery, error)
 	UpdateDelivery(ctx context.Context, delivery *domain.Delivery) error
 }
+type EndpointStore interface {
+	CreateEndpoint(ctx context.Context, endpoint *domain.Endpoint) error
+	GetEndpointByID(ctx context.Context, id string) (*domain.Endpoint, error)
+}
