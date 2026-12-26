@@ -13,6 +13,11 @@ type PostgresStore struct {
 	db *sql.DB
 }
 
+var (
+	_ EventStore    = (*PostgresStore)(nil)
+	_ DeliveryStore = (*PostgresStore)(nil)
+)
+
 // NewPostgresStore opens the database pool and checks that PostgreSQL is reachable.
 func NewPostgresStore(ctx context.Context, dsn string) (*PostgresStore, error) {
 	db, err := sql.Open("pgx", dsn)

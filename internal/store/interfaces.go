@@ -6,13 +6,15 @@ import (
 	"github.com/shivanshumangal007-dev/gohook/internal/domain"
 )
 
+// EventStore describes the database operations needed for events.
 type EventStore interface {
-	Create(ctx context.Context, event *domain.Event) error
-	GetByID(ctx context.Context, id string) (*domain.Event, error)
+	CreateEvent(ctx context.Context, event *domain.Event) error
+	GetEventByID(ctx context.Context, id string) (*domain.Event, error)
 }
 
+// DeliveryStore describes the database operations needed for deliveries.
 type DeliveryStore interface {
-	Create(ctx context.Context, delivery *domain.Delivery) error
-	GetByID(ctx context.Context, id string) (*domain.Delivery, error)
-	Update(ctx context.Context, delivery *domain.Delivery) error
+	CreateDelivery(ctx context.Context, delivery *domain.Delivery) error
+	GetDeliveryByID(ctx context.Context, id string) (*domain.Delivery, error)
+	UpdateDelivery(ctx context.Context, delivery *domain.Delivery) error
 }

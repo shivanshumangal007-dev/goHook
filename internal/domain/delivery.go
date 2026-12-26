@@ -3,6 +3,8 @@ package domain
 import (
 	"fmt"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type StatusEnum string
@@ -32,7 +34,7 @@ func NewDelivery(eventId string, endpointId string, status StatusEnum, attempts 
 		attempts = 5
 	}
 	del := &Delivery{
-		Id:            fmt.Sprintf("dlv-%d", time.Now().UnixNano()),
+		Id:            uuid.NewString(),
 		EventId:       eventId,
 		EndpointId:    endpointId,
 		Status:        status,

@@ -3,6 +3,8 @@ package domain
 import (
 	"fmt"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Event struct {
@@ -17,7 +19,7 @@ func NewEvent(et string, payload any) *Event {
 		EventType: et,
 		Payload:   payload,
 		CreatedAt: time.Now(),
-		Id:        fmt.Sprintf("Evt-%d", time.Now().UnixNano()),
+		Id:        uuid.NewString(),
 	}
 }
 
