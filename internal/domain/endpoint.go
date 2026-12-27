@@ -13,7 +13,7 @@ type Endpoint struct {
 	Url       string    `json:"url"`
 	IsActive  bool      `json:"isActive"`
 	CreatedAt time.Time `json:"createdAt"`
-	Secret    string    `json:"-"`
+	Secret    string    `json:"secret"`
 }
 
 func newEndpoint(url string) *Endpoint {

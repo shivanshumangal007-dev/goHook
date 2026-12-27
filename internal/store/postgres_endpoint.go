@@ -7,7 +7,7 @@ import (
 	"github.com/shivanshumangal007-dev/gohook/internal/domain"
 )
 
-func (ps *PostgresStore) createEndpoint(ctx context.Context, endpoint *domain.Endpoint) error {
+func (ps *PostgresStore) CreateEndpoint(ctx context.Context, endpoint *domain.Endpoint) error {
 	if endpoint == nil {
 		return fmt.Errorf("endpoint cant be  nil")
 	}
@@ -37,7 +37,7 @@ func (ps *PostgresStore) GetEndpointByID(ctx context.Context, id string) (*domai
 		return nil, fmt.Errorf("id can not be empty")
 	}
 	const query = `
-		SELECT id, ulr, secret, created_at,is_active
+		SELECT id, url, secret, created_at,is_active
 		FROM endpoints
 		WHERE id = $1
 	`
