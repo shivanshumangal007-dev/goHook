@@ -1,32 +1,54 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/shivanshumangal007-dev/gohook/internal/domain"
 )
 
+type createEndpointRequest struct {
+	URL    string `json:"url"`
+	Secret string `json:"secret"`
+}
+
 func (a *Api) CreateEndpoint(w http.ResponseWriter, r *http.Request) {
-	var endpoint domain.Endpoint
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 
-	if err := json.NewDecoder(r.Body).Decode(&endpoint); err != nil {
+	var request createEndpointRequest
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON payload")
 		return
 	}
-	err := a.db.CreateEndpoint(r.Context(), &endpoint)
+
+	endpoint, err := domain.NewEndpoint(request.URL, request.Secret)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-	}
-	writeJSON(w, http.StatusCreated, endpoint)
-}
-func (a *Api) GetEndpoint(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	endpoint, err := a.db.GetEndpointByID(r.Context(), id)
-	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if err := a.Db.CreateEndpoint(r.Context(), endpoint); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not create endpoint")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, endpoint)
+}
+
+func (a *Api) GetEndpoint(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	endpoint, err := a.Db.GetEndpointByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "endpoint not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not get endpoint")
+		return
+	}
+
 	writeJSON(w, http.StatusOK, endpoint)
 }

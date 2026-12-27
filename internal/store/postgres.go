@@ -16,6 +16,7 @@ type PostgresStore struct {
 var (
 	_ EventStore    = (*PostgresStore)(nil)
 	_ DeliveryStore = (*PostgresStore)(nil)
+	_ EndpointStore = (*PostgresStore)(nil)
 )
 
 // NewPostgresStore opens the database pool and checks that PostgreSQL is reachable.

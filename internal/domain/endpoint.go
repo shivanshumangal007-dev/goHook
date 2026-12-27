@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,35 +14,38 @@ type Endpoint struct {
 	Url       string    `json:"url"`
 	IsActive  bool      `json:"isActive"`
 	CreatedAt time.Time `json:"createdAt"`
-	Secret    string    `json:"secret"`
+	Secret    string    `json:"-"`
 }
 
-func newEndpoint(url string) *Endpoint {
-	if url == "" {
-		fmt.Println("endpoint url cant be empty")
-		return nil
-	}
-	return &Endpoint{
+// NewEndpoint creates the server-owned fields for an endpoint and validates the input.
+func NewEndpoint(endpointURL string, secret string) (*Endpoint, error) {
+	endpoint := &Endpoint{
 		Id:        uuid.NewString(),
-		Url:       url,
+		Url:       endpointURL,
 		IsActive:  true,
-		CreatedAt: time.Now(),
-		Secret:    "leaveForNow",
+		CreatedAt: time.Now().UTC(),
+		Secret:    secret,
 	}
+
+	if err := endpoint.Validate(); err != nil {
+		return nil, err
+	}
+	return endpoint, nil
 }
 
 func (ep *Endpoint) Validate() error {
-	u, err := url.ParseRequestURI(ep.Url)
-	if err != nil {
-		return fmt.Errorf("invalid url")
+	if ep == nil {
+		return fmt.Errorf("endpoint cannot be nil")
 	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("invalid url scheme: %s", u.Scheme)
+	parsedURL, err := url.ParseRequestURI(ep.Url)
+	if err != nil || parsedURL.Host == "" {
+		return fmt.Errorf("invalid endpoint URL")
 	}
-
-	if ep.Secret == "" {
-		return fmt.Errorf("empty secret")
+	if parsedURL.Scheme != "http" && parsedURL.Scheme != "https" {
+		return fmt.Errorf("endpoint URL must use http or https")
 	}
-
+	if strings.TrimSpace(ep.Secret) == "" {
+		return fmt.Errorf("endpoint secret cannot be empty")
+	}
 	return nil
 }
