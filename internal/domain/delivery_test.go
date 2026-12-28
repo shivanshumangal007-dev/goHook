@@ -163,7 +163,10 @@ func TestDeliveryValidate(t *testing.T) {
 }
 
 func TestNewDelivery(t *testing.T) {
-	d := NewDelivery("evt-1", "endpoint-1", StatusPending, 0)
+	d, err := NewDelivery("evt-1", "endpoint-1")
+	if err != nil {
+		t.Fatalf("unexpected constructor error: %v", err)
+	}
 
 	if d.Id == "" {
 		t.Error("expected generated delivery id")

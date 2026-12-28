@@ -22,30 +22,26 @@ type Delivery struct {
 	Id            string     `json:"id"`
 	EventId       string     `json:"event_id"`
 	EndpointId    string     `json:"endpoint_id"`
-	Status        StatusEnum `json:"Status"`
+	Status        StatusEnum `json:"status"`
 	Attempts      int        `json:"attempts"`
 	NextAttemptAt time.Time  `json:"next_attempt_at"`
 	LockedUntil   time.Time  `json:"locked_until"`
 }
 
-func NewDelivery(eventId string, endpointId string, status StatusEnum, attempts int) *Delivery {
-	if attempts > 5 {
-		fmt.Println("attempts cannot be greater than 5")
-		attempts = 5
-	}
-	del := &Delivery{
+// NewDelivery creates a pending delivery with zero attempts.
+func NewDelivery(eventID string, endpointID string) (*Delivery, error) {
+	delivery := &Delivery{
 		Id:            uuid.NewString(),
-		EventId:       eventId,
-		EndpointId:    endpointId,
-		Status:        status,
-		Attempts:      attempts,
-		NextAttemptAt: time.Now().Add(10 * time.Second),
+		EventId:       eventID,
+		EndpointId:    endpointID,
+		Status:        StatusPending,
+		Attempts:      0,
+		NextAttemptAt: time.Now().UTC().Add(10 * time.Second),
 	}
-	err := del.Validate()
-	if err != nil {
-		return nil
+	if err := delivery.Validate(); err != nil {
+		return nil, err
 	}
-	return del
+	return delivery, nil
 }
 
 func (d *Delivery) CanTransitionTo(next StatusEnum) bool {
@@ -63,24 +59,32 @@ func (d *Delivery) CanTransitionTo(next StatusEnum) bool {
 
 func (d *Delivery) TransitionTo(next StatusEnum) (bool, error) {
 	if !d.CanTransitionTo(next) {
-		err := fmt.Errorf("cannot make transition from %s to %s", d.Status, next)
-		return false, err
+		return false, fmt.Errorf("cannot make transition from %s to %s", d.Status, next)
 	}
 	d.Status = next
 	return true, nil
 }
-func (d *Delivery) Validate() error {
-	if d.Id == "" {
-		return fmt.Errorf("delivery id cant be empty")
-	} else if d.Attempts < 0 {
-		return fmt.Errorf("delivery attempts cannot be less than 0")
-	} else if d.EndpointId == "" {
-		return fmt.Errorf("delivery endpoint id cant be empty")
-	} else if d.EventId == "" {
-		return fmt.Errorf("delivery event id cant be empty")
-	} else if d.Status == "" {
-		return fmt.Errorf("delivery status cant be empty")
-	}
 
-	return nil
+func (d *Delivery) Validate() error {
+	if d == nil {
+		return fmt.Errorf("delivery cannot be nil")
+	}
+	if d.Id == "" {
+		return fmt.Errorf("delivery id cannot be empty")
+	}
+	if d.EventId == "" {
+		return fmt.Errorf("delivery event id cannot be empty")
+	}
+	if d.EndpointId == "" {
+		return fmt.Errorf("delivery endpoint id cannot be empty")
+	}
+	if d.Attempts < 0 || d.Attempts > 5 {
+		return fmt.Errorf("delivery attempts must be between 0 and 5")
+	}
+	switch d.Status {
+	case StatusPending, StatusInFlight, StatusDelivered, StatusRetrying, StatusDead, StatusCancelled:
+		return nil
+	default:
+		return fmt.Errorf("unknown delivery status: %s", d.Status)
+	}
 }
