@@ -52,6 +52,9 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /endpoints", apiHandlers.CreateEndpoint)
 	mux.HandleFunc("GET /endpoints/{id}", apiHandlers.GetEndpoint)
+	mux.HandleFunc("POST /delivery", apiHandlers.CreateDelivery)
+	mux.HandleFunc("GET /delivery/{delivery_id}", apiHandlers.GetDeliveryByID)
+	mux.HandleFunc("PUT /delivery/{delivery_id}", apiHandlers.UpdateDelivery)
 
 	handler := loggingMiddleware(mux)
 	srv := &http.Server{
