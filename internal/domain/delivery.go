@@ -18,73 +18,131 @@ const (
 	StatusCancelled StatusEnum = "CANCELLED"
 )
 
+var transitions = map[StatusEnum]map[StatusEnum]bool{
+	StatusPending:   {StatusInFlight: true, StatusCancelled: true},
+	StatusRetrying:  {StatusInFlight: true, StatusCancelled: true},
+	StatusInFlight:  {StatusDelivered: true, StatusRetrying: true, StatusDead: true, StatusCancelled: true},
+	StatusDead:      {StatusPending: true}, // replay
+	StatusDelivered: {StatusPending: true}, // replay
+}
+
+// RetryPolicy decides how many attempts a delivery gets and how long to wait.
+type RetryPolicy interface {
+	MaxAttempts() int
+	Delay(attempt int, retryAfter time.Duration) time.Duration
+}
+
 type Delivery struct {
-	Id            string     `json:"id"`
-	EventId       string     `json:"event_id"`
-	EndpointId    string     `json:"endpoint_id"`
+	ID            string     `json:"id"`
+	EventID       string     `json:"event_id"`
+	EndpointID    string     `json:"endpoint_id"`
 	Status        StatusEnum `json:"status"`
 	Attempts      int        `json:"attempts"`
 	NextAttemptAt time.Time  `json:"next_attempt_at"`
-	LockedUntil   time.Time  `json:"locked_until"`
+	LockedUntil   *time.Time `json:"locked_until,omitempty"`
+	LastError     string     `json:"last_error,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	CompletedAt   *time.Time `json:"completed_at,omitempty"`
 }
 
-// NewDelivery creates a pending delivery with zero attempts.
-func NewDelivery(eventID string, endpointID string) (*Delivery, error) {
-	delivery := &Delivery{
-		Id:            uuid.NewString(),
-		EventId:       eventID,
-		EndpointId:    endpointID,
+func NewDelivery(eventID, endpointID string, now time.Time) (*Delivery, error) {
+	d := &Delivery{
+		ID:            uuid.NewString(),
+		EventID:       eventID,
+		EndpointID:    endpointID,
 		Status:        StatusPending,
-		Attempts:      0,
-		NextAttemptAt: time.Now().UTC().Add(10 * time.Second),
+		NextAttemptAt: now,
+		CreatedAt:     now,
+		UpdatedAt:     now,
 	}
-	if err := delivery.Validate(); err != nil {
+	if err := d.Validate(); err != nil {
 		return nil, err
 	}
-	return delivery, nil
+	return d, nil
 }
 
 func (d *Delivery) CanTransitionTo(next StatusEnum) bool {
-	switch d.Status {
-	case StatusPending:
-		return next == StatusInFlight || next == StatusCancelled
-	case StatusInFlight:
-		return next == StatusDelivered || next == StatusCancelled || next == StatusRetrying
-	case StatusRetrying:
-		return next == StatusPending || next == StatusCancelled || next == StatusDead
-	default:
-		return false
-	}
+	return transitions[d.Status][next]
 }
 
-func (d *Delivery) TransitionTo(next StatusEnum) (bool, error) {
+func (d *Delivery) transition(next StatusEnum, now time.Time) error {
 	if !d.CanTransitionTo(next) {
-		return false, fmt.Errorf("cannot make transition from %s to %s", d.Status, next)
+		return fmt.Errorf("cannot transition delivery from %s to %s", d.Status, next)
 	}
 	d.Status = next
-	return true, nil
+	d.UpdatedAt = now
+	return nil
+}
+
+// Claim is called when a worker takes the delivery (PENDING or RETRYING -> IN_FLIGHT).
+func (d *Delivery) Claim(now time.Time, lease time.Duration) error {
+	if err := d.transition(StatusInFlight, now); err != nil {
+		return err
+	}
+	until := now.Add(lease)
+	d.LockedUntil = &until
+	return nil
+}
+
+func (d *Delivery) MarkDelivered(now time.Time) error {
+	if err := d.transition(StatusDelivered, now); err != nil {
+		return err
+	}
+	d.Attempts++
+	d.LockedUntil = nil
+	d.LastError = ""
+	d.CompletedAt = &now
+	return nil
+}
+
+// MarkFailed picks RETRYING or DEAD based on the policy.
+func (d *Delivery) MarkFailed(now time.Time, p RetryPolicy, reason string, retryAfter time.Duration) error {
+	next := StatusRetrying
+	if d.Attempts+1 >= p.MaxAttempts() {
+		next = StatusDead
+	}
+	if err := d.transition(next, now); err != nil {
+		return err
+	}
+	d.Attempts++
+	d.LastError = reason
+	d.LockedUntil = nil
+	if next == StatusDead {
+		d.CompletedAt = &now
+	} else {
+		d.NextAttemptAt = now.Add(p.Delay(d.Attempts, retryAfter))
+	}
+	return nil
+}
+
+// Replay resets a DEAD or DELIVERED delivery so it runs again.
+func (d *Delivery) Replay(now time.Time) error {
+	if err := d.transition(StatusPending, now); err != nil {
+		return err
+	}
+	d.Attempts = 0
+	d.NextAttemptAt = now
+	d.LastError = ""
+	d.CompletedAt = nil
+	return nil
 }
 
 func (d *Delivery) Validate() error {
-	if d == nil {
+	switch {
+	case d == nil:
 		return fmt.Errorf("delivery cannot be nil")
-	}
-	if d.Id == "" {
+	case d.ID == "":
 		return fmt.Errorf("delivery id cannot be empty")
-	}
-	if d.EventId == "" {
+	case d.EventID == "":
 		return fmt.Errorf("delivery event id cannot be empty")
-	}
-	if d.EndpointId == "" {
+	case d.EndpointID == "":
 		return fmt.Errorf("delivery endpoint id cannot be empty")
+	case d.Attempts < 0:
+		return fmt.Errorf("delivery attempts cannot be negative")
 	}
-	if d.Attempts < 0 || d.Attempts > 5 {
-		return fmt.Errorf("delivery attempts must be between 0 and 5")
-	}
-	switch d.Status {
-	case StatusPending, StatusInFlight, StatusDelivered, StatusRetrying, StatusDead, StatusCancelled:
-		return nil
-	default:
+	if _, ok := transitions[d.Status]; !ok && d.Status != StatusCancelled {
 		return fmt.Errorf("unknown delivery status: %s", d.Status)
 	}
+	return nil
 }

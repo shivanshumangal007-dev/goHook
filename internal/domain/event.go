@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -8,13 +9,13 @@ import (
 )
 
 type Event struct {
-	Id        string    `json:"id"`
-	EventType string    `json:"eventType"`
-	Payload   any       `json:"payload"`
-	CreatedAt time.Time `json:"created_at"`
+	Id        string          `json:"id"`
+	EventType string          `json:"eventType"`
+	Payload   json.RawMessage `json:"payload"`
+	CreatedAt time.Time       `json:"created_at"`
 }
 
-func NewEvent(et string, payload any) *Event {
+func NewEvent(et string, payload json.RawMessage) *Event {
 	return &Event{
 		EventType: et,
 		Payload:   payload,
