@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"log"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -15,6 +18,30 @@ import (
 	"github.com/shivanshumangal007-dev/gohook/internal/api"
 	"github.com/shivanshumangal007-dev/gohook/internal/store"
 )
+
+// 1. Custom Syslog-formatted slog handler
+type SyslogTextHandler struct {
+	out io.Writer
+	tag string
+}
+
+func (h *SyslogTextHandler) Enabled(_ context.Context, _ slog.Level) bool { return true }
+func (h *SyslogTextHandler) WithAttrs(attrs []slog.Attr) slog.Handler     { return h }
+func (h *SyslogTextHandler) WithGroup(name string) slog.Handler           { return h }
+
+func (h *SyslogTextHandler) Handle(_ context.Context, r slog.Record) error {
+	host, _ := os.Hostname()
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s %s: [%s] %s",
+		r.Time.Format(time.Stamp), host, h.tag, r.Level.String(), r.Message)
+	r.Attrs(func(a slog.Attr) bool {
+		fmt.Fprintf(&b, " %s=%v", a.Key, a.Value)
+		return true
+	})
+	b.WriteByte('\n')
+	_, err := io.WriteString(h.out, b.String())
+	return err
+}
 
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -27,7 +54,12 @@ func loggingMiddleware(next http.Handler) http.Handler {
 		)
 	})
 }
+
 func main() {
+	// 2. Initialize syslog-formatted logger first (so startup logs use it too)
+	logger := slog.New(&SyslogTextHandler{out: os.Stdout, tag: "gohook"})
+	slog.SetDefault(logger)
+
 	if err := godotenv.Load(); err != nil {
 		log.Println("no .env file loaded; using process environment")
 	}
@@ -46,8 +78,6 @@ func main() {
 	}
 	defer postgresStore.Close()
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	slog.SetDefault(logger)
 	apiHandlers := &api.Api{Db: *postgresStore}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /endpoint", apiHandlers.CreateEndpoint)
@@ -83,10 +113,13 @@ func main() {
 
 	slog.Info("shutting down server...")
 
-	if err := srv.Shutdown(ctx); err != nil {
+	// 3. Fresh timeout context for shutdown (instead of reusing startup ctx)
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer shutdownCancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("forced shutdown", "err", err)
 		os.Exit(1)
 	}
 	slog.Info("server stopped cleanly")
-
 }
