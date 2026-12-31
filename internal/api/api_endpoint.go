@@ -20,6 +20,16 @@ type CreateEndpointResponse struct {
 	*domain.Endpoint
 	Secret string `json:"secret"`
 }
+type UpdateEndpointRequest struct {
+	URL          *string   `json:"url"`
+	EventTypes   *[]string `json:"event_types"`
+	Description  *string   `json:"description"`
+	RateLimitRPS *int      `json:"rate_limit_rps"`
+	IsActive     *bool     `json:"is_active"`
+}
+type UpdateEndpointResponse struct {
+	*domain.Endpoint
+}
 
 func (a *Api) CreateEndpoint(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
@@ -75,4 +85,38 @@ func (a *Api) GetEndpoints(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, endpoints)
+}
+func (a *Api) UpdateEndpoint(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	endpoint, err := a.Db.GetEndpointByID(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not get endpoint")
+		return
+	}
+	var request UpdateEndpointRequest
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON payload")
+		return
+	}
+	if request.URL != nil {
+		endpoint.URL = *request.URL
+	}
+	if request.EventTypes != nil {
+		endpoint.EventTypes = *request.EventTypes
+	}
+	if request.Description != nil {
+		endpoint.Description = *request.Description
+	}
+	if request.RateLimitRPS != nil {
+		endpoint.RateLimitRPS = *request.RateLimitRPS
+	}
+	if err := a.Db.UpdateEndpoint(r.Context(), endpoint); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusOK, UpdateEndpointResponse{endpoint})
+
 }

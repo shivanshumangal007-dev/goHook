@@ -80,8 +80,10 @@ func main() {
 
 	apiHandlers := &api.Api{Db: *postgresStore}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /endpoint", apiHandlers.CreateEndpoint)
-	mux.HandleFunc("GET /endpoint/{id}", apiHandlers.GetEndpoint)
+	mux.HandleFunc("POST /endpoints", apiHandlers.CreateEndpoint)
+	mux.HandleFunc("GET /endpoints/{id}", apiHandlers.GetEndpoint)
+	mux.HandleFunc("PUT /endpoints/{id}", apiHandlers.UpdateEndpoint)
+	mux.HandleFunc("GET /endpoints", apiHandlers.GetEndpoints)
 	mux.HandleFunc("POST /event", apiHandlers.CreateEvent)
 	mux.HandleFunc("GET /event/{id}", apiHandlers.GetEventById)
 	mux.HandleFunc("POST /delivery", apiHandlers.CreateDelivery)

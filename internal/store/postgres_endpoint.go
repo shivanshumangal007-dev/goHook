@@ -85,3 +85,27 @@ func (ps *PostgresStore) GetEndpoints(ctx context.Context) ([]*domain.Endpoint, 
 	}
 	return endpoints, nil
 }
+func (ps *PostgresStore) UpdateEndpoint(ctx context.Context, endpoint *domain.Endpoint) error {
+	if err := endpoint.Validate(); err != nil {
+		return fmt.Errorf("validate endpoint: %w", err)
+	}
+
+	id := endpoint.ID
+
+	const query = `UPDATE endpoints
+	SET url = $1, is_active = $2, description = $3, event_types = $4, 
+	WHERE id = $5
+`
+	result, err := ps.db.ExecContext(ctx, query, endpoint.URL, endpoint.IsActive, endpoint.Description, endpoint.EventTypes, id)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get rows affected: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("no endpoint with id %s found", id)
+	}
+	return nil
+}
