@@ -64,3 +64,15 @@ func (a *Api) GetEndpoint(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, endpoint)
 }
+func (a *Api) GetEndpoints(w http.ResponseWriter, r *http.Request) {
+	endpoints, err := a.Db.GetEndpoints(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not get endpoints")
+		return
+	}
+	if endpoints == nil {
+		writeError(w, http.StatusNotFound, "no endpoints found")
+		return
+	}
+	writeJSON(w, http.StatusOK, endpoints)
+}
