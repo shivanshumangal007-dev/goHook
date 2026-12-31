@@ -5,12 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/shivanshumangal007-dev/gohook/internal/domain"
 )
 
 type createEndpointRequest struct {
-	URL    string `json:"url"`
+	URL          string   `json:"url"`
+	EventTypes   []string `json:"secret"`
+	Description  string   `json:"description"`
+	RateLimitRPS int      `json:"rate_limit_rps"`
+}
+type CreateEndpointResponse struct {
+	*domain.Endpoint
 	Secret string `json:"secret"`
 }
 
@@ -24,8 +31,13 @@ func (a *Api) CreateEndpoint(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid JSON payload")
 		return
 	}
-
-	endpoint, err := domain.NewEndpoint(request.URL, request.Secret)
+	in := &domain.NewEndpointInput{
+		URL:          request.URL,
+		Description:  request.Description,
+		EventTypes:   request.EventTypes,
+		RateLimitRPS: request.RateLimitRPS,
+	}
+	endpoint, err := domain.NewEndpoint(*in, time.Now())
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -35,7 +47,7 @@ func (a *Api) CreateEndpoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, endpoint)
+	writeJSON(w, http.StatusCreated, CreateEndpointResponse{endpoint, endpoint.Secret})
 }
 
 func (a *Api) GetEndpoint(w http.ResponseWriter, r *http.Request) {
