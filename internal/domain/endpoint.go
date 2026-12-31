@@ -121,8 +121,11 @@ func (ep *Endpoint) Validate() error {
 		return fmt.Errorf("endpoint must have at least one event type")
 	}
 	for _, t := range ep.EventTypes {
-		if strings.TrimSpace(t) == "" || len(t) > maxEventTypeLen {
-			return fmt.Errorf("invalid event type %q", t)
+		if t == WildcardEventType {
+			continue
+		}
+		if err := validateEventType(t); err != nil {
+			return fmt.Errorf("invalid endpoint event type: %w", err)
 		}
 	}
 	return nil
